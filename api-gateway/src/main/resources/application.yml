@@ -44,6 +44,10 @@ management:
       exposure:
         # /actuator/gateway/routes lista las rutas activas (evidencia)
         include: health,info,gateway
+  endpoint:
+    gateway:
+      # Spring Cloud Gateway 4.2 no publica /actuator/gateway salvo que se habilite explícitamente
+      access: read-only
 logging:
   level:
     org.springframework.cloud.gateway: INFO
