@@ -20,6 +20,18 @@ management:
   endpoint:
     health:
       show-details: always
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+    # Propaga el estado de /actuator/health al registro (UP/DOWN en el panel)
+    healthcheck:
+      enabled: true
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
 ---
 # Perfil dev: MySQL local (o docker compose) con valores por defecto
 spring:
@@ -52,4 +64,8 @@ management:
   endpoint:
     health:
       show-details: never
-
+eureka:
+  instance:
+    # En la nube se registra el nombre DNS interno (p. ej. usuario-service.railway.internal)
+    prefer-ip-address: false
+    hostname: ${EUREKA_INSTANCE_HOSTNAME}

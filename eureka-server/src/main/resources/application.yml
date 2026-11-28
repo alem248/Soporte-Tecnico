@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: eureka-server
+server:
+  port: ${SERVER_PORT:${PORT:8761}}
+eureka:
+  instance:
+    # En la nube: dominio interno/público del servidor (p. ej. eureka-server.railway.internal)
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    # El servidor no se registra a sí mismo ni descarga el registro (modo standalone)
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: http://${eureka.instance.hostname}:${server.port}/eureka/
+  server:
+    # Laboratorio: se desactiva la autopreservación para que una instancia detenida
+    # desaparezca del panel en segundos (útil al demostrar el circuit breaker).
+    enable-self-preservation: ${EUREKA_SELF_PRESERVATION:false}
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 5000
