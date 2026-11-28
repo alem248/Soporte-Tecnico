@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    loadbalancer:
+      cache:
+        # Refresca rápido la lista de instancias obtenida de Eureka
+        ttl: 5s
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "*"
+            allowed-methods: "*"
+            allowed-headers: "*"
+            allow-credentials: false
+      # lb://<nombre-en-eureka>: el destino se resuelve en Eureka y se balancea entre instancias
+      routes:
+        - id: usuario-service
+          uri: lb://usuario-service
+          predicates:
+            - Path=/api/usuarios/**
+        - id: tecnico-service
+          uri: lb://tecnico-service
+          predicates:
+            - Path=/api/tecnicos/**
+        - id: ticket-service
+          uri: lb://ticket-service
+          predicates:
+            - Path=/api/tickets/**
+server:
+  port: ${SERVER_PORT:${PORT:8080}}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+management:
+  endpoints:
+    web:
+      exposure:
+        # /actuator/gateway/routes lista las rutas activas (evidencia)
+        include: health,info,gateway
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
