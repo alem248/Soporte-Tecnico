@@ -92,9 +92,17 @@ public class TicketService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El ticket está CERRADO y ya no admite cambios");
     }
 
-    /** Un ticket solo puede referenciar usuarios y técnicos confirmados por su microservicio. */
+    /**
+     * Un ticket solo puede referenciar usuarios y técnicos confirmados por su microservicio.
+     * Si el fallback indica que el servicio no está disponible, no se guardan referencias sin
+     * validar: se responde 503 controlado (la consulta de detalle, en cambio, sí degrada).
+     */
     private void exigirExistencia(ConsultaRemota<?> consulta) {
-        if (consulta.resultado() == ConsultaRemota.Resultado.NO_ENCONTRADO)
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, consulta.mensaje());
+        switch (consulta.resultado()) {
+            case NO_ENCONTRADO -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, consulta.mensaje());
+            case SERVICIO_NO_DISPONIBLE -> throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    consulta.mensaje() + ". No se puede validar la referencia; intente nuevamente en unos segundos");
+            case ENCONTRADO -> { }
+        }
     }
 }
