@@ -1,0 +1,37 @@
+﻿LABORATORIO 17 - SISTEMA DE SOPORTE TECNICO
+Prueba de aceptacion ejecutada el 2026-11-27 en local
+Entorno: MySQL/MariaDB 10.4 (XAMPP) en 3306, JDK 21, Spring Boot 3.4.5, perfil dev
+Servicios: usuario-service :8081 (bd_usuario), tecnico-service :8082 (bd_tecnico), ticket-service :8083 (bd_ticket)
+Ejecucion: powershell -File lab17-pruebas.ps1 (14 verificaciones + listado de tablas)
+1. POST /api/usuarios -> 201
+   {"id":3,"nombre":"Maria Perez","email":"maria.perez.205344@empresa.com","telefono":"987654321"}
+2. POST /api/tecnicos -> 201
+   {"id":3,"nombre":"Carlos Ramos","email":"carlos.ramos.205344@empresa.com","especialidad":"Redes"}
+3. POST /api/tickets (aceptacion) -> 201
+   {"id":3,"idUsuario":3,"idTecnico":3,"asunto":"No enciende la impresora","descripcion":"No responde desde la actualizacion del driver.","prioridad":"MEDIA","estado":"ABIERTO","fechaRegistro":"2026-11-27T20:53:44"}
+4. PATCH /api/tickets/{id}/estado -> EN_PROCESO -> 200
+   {"id":3,"idUsuario":3,"idTecnico":3,"asunto":"No enciende la impresora","descripcion":"No responde desde la actualizacion del driver.","prioridad":"MEDIA","estado":"EN_PROCESO","fechaRegistro":"2026-11-27T20:53:44"}
+5. PATCH /api/tickets/{id}/estado -> CERRADO -> 200
+   {"id":3,"idUsuario":3,"idTecnico":3,"asunto":"No enciende la impresora","descripcion":"No responde desde la actualizacion del driver.","prioridad":"MEDIA","estado":"CERRADO","fechaRegistro":"2026-11-27T20:53:44"}
+6. GET /api/tickets/{id} -> 200
+   {"id":3,"idUsuario":3,"idTecnico":3,"asunto":"No enciende la impresora","descripcion":"No responde desde la actualizacion del driver.","prioridad":"MEDIA","estado":"CERRADO","fechaRegistro":"2026-11-27T20:53:44"}
+7. ERROR: ticket CERRADO (esperado 409) -> 409
+   {"timestamp":"2026-11-28T01:53:44.995994600Z","status":409,"error":"Conflict","message":"El ticket está CERRADO y ya no admite cambios","path":"/api/tickets/3/estado"}
+8. ERROR: prioridad URGENTE (esperado 400) -> 400
+   {"timestamp":"2026-11-28T01:53:45.014776200Z","status":400,"error":"Bad Request","message":"Cuerpo de la petición inválido: verifique prioridad (BAJA|MEDIA|ALTA) y estado (ABIERTO|EN_PROCESO|CERRADO)","path":"/api/tickets","detail":"Cannot deserialize value of type `pe.edu.laboratorio.ticket.model.Prioridad` from String \"URGENTE\": not one of the values accepted for Enum class: [ALTA, MEDIA, BAJA]\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 115] (through reference chain: pe.edu.laboratorio.ticket.dto.TicketRequest[\"prioridad\"])"}
+9. ERROR: idUsuario 999999 (esperado 404) -> 404
+   {"timestamp":"2026-11-28T01:53:45.029164500Z","status":404,"error":"Not Found","message":"Usuario no encontrado con id 999999","path":"/api/tickets"}
+10. ERROR: GET ticket 999999 (esperado 404) -> 404
+   {"timestamp":"2026-11-28T01:53:45.034974900Z","status":404,"error":"Not Found","message":"Ticket no encontrado con id 999999","path":"/api/tickets/999999"}
+11. ERROR: email duplicado (esperado 409) -> 409
+   {"timestamp":"2026-11-28T01:53:45.042973700Z","status":409,"error":"Conflict","message":"Ya existe un usuario con ese correo","path":"/api/usuarios"}
+12. ERROR: PUT usuario 999999 (esperado 404) -> 404
+   {"timestamp":"2026-11-28T01:53:45.051793Z","status":404,"error":"Not Found","message":"Usuario no encontrado con id 999999","path":"/api/usuarios/999999"}
+13. ERROR: asunto vacio (esperado 400) -> 400
+   {"timestamp":"2026-11-28T01:53:45.059792Z","status":400,"error":"Bad Request","message":"La información enviada no cumple las validaciones","path":"/api/tickets","errors":{"asunto":"el asunto es obligatorio"}}
+14. ERROR: estado invalido (esperado 400) -> 400
+   {"timestamp":"2026-11-28T01:53:45.066117900Z","status":400,"error":"Bad Request","message":"Cuerpo de la petición inválido: verifique prioridad (BAJA|MEDIA|ALTA) y estado (ABIERTO|EN_PROCESO|CERRADO)","path":"/api/tickets/3/estado","detail":"Cannot deserialize value of type `pe.edu.laboratorio.ticket.model.EstadoTicket` from String \"VOLANDO\": not one of the values accepted for Enum class: [ABIERTO, CERRADO, EN_PROCESO]\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 11] (through reference chain: pe.edu.laboratorio.ticket.dto.CambioEstadoRequest[\"estado\"])"}
+table_schema	table_name
+bd_tecnico	tecnicos
+bd_ticket	tickets
+bd_usuario	usuarios

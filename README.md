@@ -46,7 +46,7 @@ mvn -pl ticket-service spring-boot:run
 
 4. Importa `postman/Laboratorio-17-Soporte-tecnico.postman_collection.json` en Postman y ejecuta las carpetas **Flujo exitoso** (1 a 12, en orden) y **Casos de error** (13 a 21). Las variables `idUsuario`, `idTecnico` e `idTicket` se guardan automáticamente.
 
-Credenciales locales por defecto: MySQL `root` / `root`. Cambia `DB_URL`, `DB_USER` y `DB_PASSWORD` para una instalación propia. Comprobación de disponibilidad: `GET /api/usuarios`, `GET /api/tecnicos` y `GET /api/tickets`.
+Credenciales locales por defecto: MySQL `root` / `root`. Cambia `DB_URL`, `DB_USER` y `DB_PASSWORD` para una instalación propia; con XAMPP (root sin contraseña) usa `DB_PASSWORD=` vacío o `--spring.datasource.password=`. Comprobación de disponibilidad: `GET /api/usuarios`, `GET /api/tecnicos` y `GET /api/tickets`.
 
 ## Perfiles y variables
 
@@ -82,6 +82,8 @@ Prueba pedida: **registrar un ticket, cambiar su estado y demostrar respuestas d
 - Casos de error: paso 13 prioridad `URGENTE` (`400`), paso 14 asunto vacío (`400` con detalle por campo), paso 15 usuario inexistente (`404`), paso 16 ticket inexistente (`404`), paso 17 estado inválido (`400`), paso 18 modificar un ticket cerrado (`409`), paso 19 usuario inexistente en PUT (`404`), paso 20 email duplicado (`409`).
 
 Cada request principal incluye aserciones de código HTTP y guarda los IDs para encadenar llamadas. Para la evidencia visual, importa la colección, ejecútala con los tres servicios activos y captura el panel de Test Results de Postman (al menos un caso exitoso y un caso de error).
+
+La ejecución completa de las 14 verificaciones (6 exitosas + 8 de error) con sus respuestas HTTP quedó registrada en `evidencias/pruebas-aceptacion.txt`, incluida la comprobación de que cada servicio creó su tabla en su propia base.
 
 ## Conclusiones
 

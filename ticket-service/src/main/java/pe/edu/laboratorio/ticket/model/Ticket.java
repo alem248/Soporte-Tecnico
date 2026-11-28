@@ -2,6 +2,7 @@ package pe.edu.laboratorio.ticket.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "tickets")
@@ -33,7 +34,7 @@ public class Ticket {
         this.descripcion = descripcion;
         this.prioridad = prioridad;
         this.estado = estado;
-        this.fechaRegistro = LocalDateTime.now();
+        this.fechaRegistro = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
     }
     public Long getId() { return id; }
     public Long getIdUsuario() { return idUsuario; }
