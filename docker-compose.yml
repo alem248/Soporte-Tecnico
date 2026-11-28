@@ -1,18 +1,103 @@
+# Entorno local completo: MySQL + Eureka + Gateway + 3 microservicios.
+#   docker compose up -d --build
+# Las pruebas se hacen por el gateway (http://localhost:8080). Los puertos 8081-8083 se
+# publican solo para inspección (actuator); para simular una caída:
+#   docker compose stop usuario-service
+x-microservicio: &microservicio
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+    eureka-server:
+      condition: service_started
+
 services:
   mysql:
     image: mysql:8.4
-    container_name: lab17-mysql
+    container_name: lab-mysql
     environment:
       MYSQL_ROOT_PASSWORD: root
     ports:
       - "3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      # Todos los .sql de /database se ejecutan en orden alfabético al crear el volumen
+      - ./database:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
       interval: 5s
       timeout: 3s
       retries: 20
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { MODULE: eureka-server }
+    container_name: lab-eureka
+    environment:
+      SERVER_PORT: 8761
+    ports:
+      - "8761:8761"
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { MODULE: api-gateway }
+    container_name: lab-gateway
+    environment:
+      SERVER_PORT: 8080
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    ports:
+      - "8080:8080"
+    depends_on:
+      - eureka-server
+
+  usuario-service:
+    <<: *microservicio
+    build: { context: ., dockerfile: Dockerfile, args: { MODULE: usuario-service } }
+    container_name: lab-usuario
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_PORT: 8081
+      DB_URL: jdbc:mysql://mysql:3306/bd_usuario?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: root
+      DB_PASSWORD: root
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    ports:
+      - "8081:8081"
+
+  tecnico-service:
+    <<: *microservicio
+    build: { context: ., dockerfile: Dockerfile, args: { MODULE: tecnico-service } }
+    container_name: lab-tecnico
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_PORT: 8082
+      DB_URL: jdbc:mysql://mysql:3306/bd_tecnico?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: root
+      DB_PASSWORD: root
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    ports:
+      - "8082:8082"
+
+  ticket-service:
+    <<: *microservicio
+    build: { context: ., dockerfile: Dockerfile, args: { MODULE: ticket-service } }
+    container_name: lab-ticket
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_PORT: 8083
+      DB_URL: jdbc:mysql://mysql:3306/bd_ticket?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: root
+      DB_PASSWORD: root
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    ports:
+      - "8083:8083"
+
 volumes:
   mysql-data:
