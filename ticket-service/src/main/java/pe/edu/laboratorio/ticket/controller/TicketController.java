@@ -2,6 +2,7 @@ package pe.edu.laboratorio.ticket.controller;
 
 import jakarta.validation.Valid;
 import pe.edu.laboratorio.ticket.dto.CambioEstadoRequest;
+import pe.edu.laboratorio.ticket.dto.TicketDetalleDTO;
 import pe.edu.laboratorio.ticket.dto.TicketRequest;
 import pe.edu.laboratorio.ticket.dto.TicketResponse;
 import pe.edu.laboratorio.ticket.model.EstadoTicket;
@@ -21,6 +22,9 @@ public class TicketController {
     @GetMapping public List<TicketResponse> listar() { return aRespuesta(service.listar()); }
 
     @GetMapping("/{id}") public TicketResponse obtener(@PathVariable("id") Long id) { return TicketResponse.de(service.obtener(id)); }
+
+    /** Operación inter-servicio: ticket + usuario (usuario-service) + técnico (tecnico-service) vía OpenFeign. */
+    @GetMapping("/{id}/detalle") public TicketDetalleDTO detalle(@PathVariable("id") Long id) { return service.obtenerDetalle(id); }
 
     @GetMapping("/usuario/{idUsuario}")
     public List<TicketResponse> listarPorUsuario(@PathVariable("idUsuario") Long idUsuario) { return aRespuesta(service.listarPorUsuario(idUsuario)); }

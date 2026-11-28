@@ -1,5 +1,6 @@
 package pe.edu.laboratorio.ticket.exception;
 
+import feign.FeignException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -51,6 +52,14 @@ public class GlobalExceptionHandler {
         Map<String, Object> body = cuerpo(400, "Parámetro inválido", request);
         body.put("detail", detalle);
         return ResponseEntity.badRequest().body(body);
+    }
+
+    /** Falla de comunicación con otro microservicio (caído, sin instancias en Eureka, error 5xx). */
+    @ExceptionHandler(FeignException.class)
+    public ResponseEntity<Map<String, Object>> manejarFallaRemota(FeignException ex, HttpServletRequest request) {
+        Map<String, Object> body = cuerpo(503, "Un microservicio dependiente no está disponible; intente nuevamente en unos segundos", request);
+        body.put("detail", ex.getClass().getSimpleName() + " (HTTP " + ex.status() + ")");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(body);
     }
 
     private Map<String, Object> cuerpo(int status, String message, HttpServletRequest request) {

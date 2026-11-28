@@ -1,30 +1,30 @@
 package pe.edu.laboratorio.ticket.service;
 
 import pe.edu.laboratorio.ticket.dto.CambioEstadoRequest;
+import pe.edu.laboratorio.ticket.dto.ConsultaRemota;
+import pe.edu.laboratorio.ticket.dto.TicketDetalleDTO;
 import pe.edu.laboratorio.ticket.dto.TicketRequest;
 import pe.edu.laboratorio.ticket.model.EstadoTicket;
 import pe.edu.laboratorio.ticket.model.Ticket;
 import pe.edu.laboratorio.ticket.repository.TicketRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+/**
+ * Reglas de negocio de los tickets. La existencia del usuario y del técnico se verifica
+ * en sus microservicios propietarios a través de ClienteExternoService (OpenFeign + Eureka).
+ */
 @Service
 public class TicketService {
     private final TicketRepository repository;
-    private final RestClient client;
-    @Value("${servicios.usuarios-url}") private String usuariosUrl;
-    @Value("${servicios.tecnicos-url}") private String tecnicosUrl;
+    private final ClienteExternoService clienteExterno;
 
-    public TicketService(TicketRepository repository, RestClient client) {
+    public TicketService(TicketRepository repository, ClienteExternoService clienteExterno) {
         this.repository = repository;
-        this.client = client;
+        this.clienteExterno = clienteExterno;
     }
 
     public List<Ticket> listar() { return repository.findAll(); }
@@ -39,10 +39,17 @@ public class TicketService {
 
     public List<Ticket> listarPorEstado(EstadoTicket estado) { return repository.findByEstado(estado); }
 
+    /** Flujo inter-servicio: devuelve el ticket con los datos del usuario y del técnico. */
+    public TicketDetalleDTO obtenerDetalle(Long id) {
+        Ticket ticket = obtener(id);
+        return TicketDetalleDTO.de(ticket,
+                clienteExterno.consultarUsuario(ticket.getIdUsuario()),
+                clienteExterno.consultarTecnico(ticket.getIdTecnico()));
+    }
 
     public Ticket crear(TicketRequest r) {
-        consultarUsuario(r.idUsuario());
-        consultarTecnico(r.idTecnico());
+        exigirExistencia(clienteExterno.consultarUsuario(r.idUsuario()));
+        exigirExistencia(clienteExterno.consultarTecnico(r.idTecnico()));
         EstadoTicket estadoInicial = r.estado() == null ? EstadoTicket.ABIERTO : r.estado();
         return repository.save(new Ticket(
                 r.idUsuario(),
@@ -53,12 +60,11 @@ public class TicketService {
                 estadoInicial));
     }
 
-
     public Ticket actualizar(Long id, TicketRequest r) {
         Ticket ticket = obtener(id);
         validarTicketEditable(ticket);
-        consultarUsuario(r.idUsuario());
-        consultarTecnico(r.idTecnico());
+        exigirExistencia(clienteExterno.consultarUsuario(r.idUsuario()));
+        exigirExistencia(clienteExterno.consultarTecnico(r.idTecnico()));
         ticket.setIdUsuario(r.idUsuario());
         ticket.setIdTecnico(r.idTecnico());
         ticket.setAsunto(r.asunto().trim());
@@ -67,7 +73,6 @@ public class TicketService {
         if (r.estado() != null) ticket.setEstado(r.estado());
         return repository.save(ticket);
     }
-
 
     public Ticket cambiarEstado(Long id, CambioEstadoRequest r) {
         Ticket ticket = obtener(id);
@@ -87,15 +92,9 @@ public class TicketService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El ticket está CERRADO y ya no admite cambios");
     }
 
-    private void consultarUsuario(Long id) {
-        try { client.get().uri(usuariosUrl + "/api/usuarios/{id}", id).retrieve().toBodilessEntity(); }
-        catch (HttpClientErrorException.NotFound ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado con id " + id); }
-        catch (RestClientException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No fue posible comunicarse con usuario-service"); }
-    }
-
-    private void consultarTecnico(Long id) {
-        try { client.get().uri(tecnicosUrl + "/api/tecnicos/{id}", id).retrieve().toBodilessEntity(); }
-        catch (HttpClientErrorException.NotFound ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Técnico no encontrado con id " + id); }
-        catch (RestClientException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No fue posible comunicarse con tecnico-service"); }
+    /** Un ticket solo puede referenciar usuarios y técnicos confirmados por su microservicio. */
+    private void exigirExistencia(ConsultaRemota<?> consulta) {
+        if (consulta.resultado() == ConsultaRemota.Resultado.NO_ENCONTRADO)
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, consulta.mensaje());
     }
 }
