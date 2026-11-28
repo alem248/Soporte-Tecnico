@@ -1,0 +1,1528 @@
+{
+  "info": {
+    "name": "Evaluación 04 - Microservicios Soporte Técnico",
+    "description": "Pruebas del ecosistema de microservicios: Eureka, API Gateway (todas las llamadas CRUD van por {{gatewayUrl}}), OpenFeign entre ticket-service y usuario/tecnico-service, Resilience4j (circuit breaker + fallback), validaciones (400) y recursos inexistentes (404).\n\nOrden sugerido: ejecutar las carpetas 00 a 05 con el Runner; la carpeta 06 es manual (detener usuario-service antes); al final 07 Limpieza.\nPara la nube, cambie gatewayUrl, eurekaUrl y ticketServiceUrl por las URLs públicas.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "eurekaUrl",
+      "value": "http://localhost:8761"
+    },
+    {
+      "key": "ticketServiceUrl",
+      "value": "http://localhost:8083",
+      "description": "Solo para /actuator/circuitbreakers (evidencia del estado del circuito)"
+    },
+    {
+      "key": "sufijo",
+      "value": ""
+    },
+    {
+      "key": "idUsuario",
+      "value": ""
+    },
+    {
+      "key": "idTecnico",
+      "value": ""
+    },
+    {
+      "key": "idTicket",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Eureka y Gateway",
+      "description": "Verifica que los microservicios estén registrados en Eureka y que el gateway tenga sus rutas lb://.",
+      "item": [
+        {
+          "name": "Servicios registrados en Eureka",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const apps = pm.response.json().applications.application;",
+                  "const estado = {}; apps.forEach(a => estado[a.name] = a.instance.map(i => i.status));",
+                  "console.log('Registrados en Eureka:', JSON.stringify(estado));",
+                  "['USUARIO-SERVICE','TECNICO-SERVICE','TICKET-SERVICE','API-GATEWAY'].forEach(n =>",
+                  "  pm.test(n + ' registrado y UP', () => pm.expect(estado[n], n).to.be.an('array').that.includes('UP')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{eurekaUrl}}/eureka/apps",
+              "host": [
+                "{{eurekaUrl}}"
+              ],
+              "path": [
+                "eureka",
+                "apps"
+              ]
+            },
+            "description": "Equivale al panel web de Eureka (http://localhost:8761)."
+          }
+        },
+        {
+          "name": "Rutas del API Gateway",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const uris = pm.response.json().map(r => r.uri);",
+                  "pm.test('Rutas lb:// hacia los 3 microservicios', () => {",
+                  "  ['lb://usuario-service','lb://tecnico-service','lb://ticket-service'].forEach(u => pm.expect(uris).to.include(u));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/actuator/gateway/routes",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "gateway",
+                "routes"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 Usuarios (CRUD por gateway)",
+      "description": "usuario-service a través de {{gatewayUrl}}/api/usuarios.",
+      "item": [
+        {
+          "name": "Crear usuario",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('sufijo', Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('Devuelve id numérico', () => pm.expect(b.id).to.be.a('number'));",
+                  "pm.collectionVariables.set('idUsuario', b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"María Pérez\",\n  \"email\": \"maria.perez.{{sufijo}}@empresa.com\",\n  \"telefono\": \"987654321\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar usuarios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener usuario por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Coincide el id', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('idUsuario'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios/{{idUsuario}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "{{idUsuario}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Actualizar usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Nombre actualizado', () => pm.expect(pm.response.json().nombre).to.eql('María Pérez Rojas'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios/{{idUsuario}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "{{idUsuario}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"María Pérez Rojas\",\n  \"email\": \"maria.perez.{{sufijo}}@empresa.com\",\n  \"telefono\": \"987000111\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Técnicos (CRUD por gateway)",
+      "description": "tecnico-service a través de {{gatewayUrl}}/api/tecnicos.",
+      "item": [
+        {
+          "name": "Crear técnico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('idTecnico', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tecnicos",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Carlos Ramos\",\n  \"email\": \"carlos.ramos.{{sufijo}}@soporte.com\",\n  \"especialidad\": \"Redes\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar técnicos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tecnicos",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener técnico por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tecnicos/{{idTecnico}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "{{idTecnico}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Actualizar técnico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Especialidad actualizada', () => pm.expect(pm.response.json().especialidad).to.eql('Hardware'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tecnicos/{{idTecnico}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "{{idTecnico}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Carlos Ramos\",\n  \"email\": \"carlos.ramos.{{sufijo}}@soporte.com\",\n  \"especialidad\": \"Hardware\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Tickets (CRUD por gateway)",
+      "description": "ticket-service a través de {{gatewayUrl}}/api/tickets. Crear/actualizar validan usuario y técnico vía OpenFeign.",
+      "item": [
+        {
+          "name": "Crear ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('Nace en estado ABIERTO', () => pm.expect(b.estado).to.eql('ABIERTO'));",
+                  "pm.collectionVariables.set('idTicket', b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": {{idUsuario}},\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"PC no enciende\",\n  \"descripcion\": \"La PC de recepción no enciende desde esta mañana.\",\n  \"prioridad\": \"ALTA\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar tickets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener ticket por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/{{idTicket}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{idTicket}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Actualizar ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Prioridad actualizada', () => pm.expect(pm.response.json().prioridad).to.eql('MEDIA'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/{{idTicket}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{idTicket}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": {{idUsuario}},\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"PC no enciende (fuente)\",\n  \"descripcion\": \"Se sospecha de la fuente de poder.\",\n  \"prioridad\": \"MEDIA\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cambiar estado a EN_PROCESO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado EN_PROCESO', () => pm.expect(pm.response.json().estado).to.eql('EN_PROCESO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/{{idTicket}}/estado",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{idTicket}}",
+                "estado"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"EN_PROCESO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Filtrar tickets por estado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Todos EN_PROCESO', () => pm.response.json().forEach(t => pm.expect(t.estado).to.eql('EN_PROCESO')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/estado/EN_PROCESO",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "estado",
+                "EN_PROCESO"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtrar tickets por usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/usuario/{{idUsuario}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "usuario",
+                "{{idUsuario}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 OpenFeign (comunicación entre servicios)",
+      "description": "ticket-service consulta usuario-service y tecnico-service con @FeignClient resuelto en Eureka.",
+      "item": [
+        {
+          "name": "Detalle del ticket (ticket + usuario + técnico)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Respuesta completa (sin fallback)', () => pm.expect(b.respuestaCompleta).to.be.true);",
+                  "pm.test('Incluye usuario obtenido por Feign', () => pm.expect(b.usuario.id).to.eql(Number(pm.collectionVariables.get('idUsuario'))));",
+                  "pm.test('Incluye técnico obtenido por Feign', () => pm.expect(b.tecnico.especialidad).to.eql('Hardware'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/{{idTicket}}/detalle",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{idTicket}}",
+                "detalle"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detalle de ticket semilla 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Usuario semilla Ana Torres', () => pm.expect(pm.response.json().usuario.nombre).to.eql('Ana Torres'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/1/detalle",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "1",
+                "detalle"
+              ]
+            },
+            "description": "Usa los datos semilla de los scripts SQL."
+          }
+        },
+        {
+          "name": "Crear ticket con usuario inexistente (404 vía Feign)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Mensaje de usuario inexistente', () => pm.expect(pm.response.json().message).to.include('Usuario no encontrado'));",
+                  "pm.test('Cuerpo de error estándar', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.all.keys(b.errors ? ['timestamp','status','error','message','path','errors'] : (b.detail ? ['timestamp','status','error','message','path','detail'] : ['timestamp','status','error','message','path']));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": 999999,\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"Prueba\",\n  \"descripcion\": \"Usuario inexistente\",\n  \"prioridad\": \"BAJA\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Estado de los circuit breakers (CLOSED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const cb = pm.response.json().circuitBreakers;",
+                  "pm.test('usuarioService CLOSED', () => pm.expect(cb.usuarioService.state).to.eql('CLOSED'));",
+                  "pm.test('tecnicoService CLOSED', () => pm.expect(cb.tecnicoService.state).to.eql('CLOSED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ticketServiceUrl}}/actuator/circuitbreakers",
+              "host": [
+                "{{ticketServiceUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "circuitbreakers"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Validaciones y errores",
+      "description": "Respuestas 400 (datos inválidos), 404 (inexistente) y 409 (conflicto) con cuerpo de error uniforme.",
+      "item": [
+        {
+          "name": "400 - Usuario con nombre vacío y email inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Detalle por campo', () => pm.expect(pm.response.json().errors).to.have.keys('nombre','email'));",
+                  "pm.test('Cuerpo de error estándar', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.all.keys(b.errors ? ['timestamp','status','error','message','path','errors'] : (b.detail ? ['timestamp','status','error','message','path','detail'] : ['timestamp','status','error','message','path']));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"\",\n  \"email\": \"no-es-un-email\"\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - Técnico sin especialidad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Campo especialidad', () => pm.expect(pm.response.json().errors).to.have.property('especialidad'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tecnicos",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sin Especialidad\",\n  \"email\": \"sin.especialidad@soporte.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - Ticket con prioridad inválida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Cuerpo de error estándar', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.all.keys(b.errors ? ['timestamp','status','error','message','path','errors'] : (b.detail ? ['timestamp','status','error','message','path','detail'] : ['timestamp','status','error','message','path']));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": {{idUsuario}},\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"Prueba\",\n  \"descripcion\": \"Prioridad fuera de catálogo\",\n  \"prioridad\": \"URGENTE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - Ticket con campos obligatorios vacíos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Varios campos con error', () => pm.expect(Object.keys(pm.response.json().errors).length).to.be.at.least(4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": -1,\n  \"idTecnico\": null,\n  \"asunto\": \"\",\n  \"descripcion\": \"\",\n  \"prioridad\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - Estado inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/{{idTicket}}/estado",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{idTicket}}",
+                "estado"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"VOLANDO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - ID con tipo incorrecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Cuerpo de error estándar', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.all.keys(b.errors ? ['timestamp','status','error','message','path','errors'] : (b.detail ? ['timestamp','status','error','message','path','detail'] : ['timestamp','status','error','message','path']));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios/abc",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "abc"
+              ]
+            }
+          }
+        },
+        {
+          "name": "404 - Usuario inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Cuerpo de error estándar', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.all.keys(b.errors ? ['timestamp','status','error','message','path','errors'] : (b.detail ? ['timestamp','status','error','message','path','detail'] : ['timestamp','status','error','message','path']));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios/999999",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "404 - Técnico inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tecnicos/999999",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "404 - Ticket inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/999999",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "404 - Actualizar usuario inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios/999999",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "999999"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Nadie\",\n  \"email\": \"nadie@empresa.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "409 - Email de usuario duplicado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 Conflict', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Duplicado\",\n  \"email\": \"maria.perez.{{sufijo}}@empresa.com\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Circuit Breaker y fallback (manual)",
+      "description": "ANTES DE EJECUTAR: detenga usuario-service (Ctrl+C en su consola o `docker compose stop usuario-service`) y espere ~10 s.\n1) Ejecute \"Detalle con usuario-service caído\" 5 veces (Send repetido): siempre responde 200 con datos de reemplazo (fallback); la ventana del circuito guarda las últimas 10 llamadas y abre con >= 50 % de fallos.\n2) Consulte el circuit breaker: usuarioService pasa a OPEN.\n3) \"Crear ticket con usuario-service caído\" responde 503 controlado.\n4) Vuelva a levantar usuario-service, espere ~15 s y ejecute \"Detalle tras la recuperación\".",
+      "item": [
+        {
+          "name": "Detalle con usuario-service caído (fallback)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK (la operación principal no se cae)', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Respuesta parcial', () => pm.expect(b.respuestaCompleta).to.be.false);",
+                  "pm.test('Usuario de reemplazo', () => pm.expect(b.usuario.nombre).to.eql('No disponible'));",
+                  "pm.test('Advertencia del fallback', () => pm.expect(b.advertencias.join(' ')).to.include('usuario-service no disponible'));",
+                  "pm.test('El técnico sí se obtuvo', () => pm.expect(b.tecnico.nombre).to.not.eql('No disponible'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/1/detalle",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "1",
+                "detalle"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Circuit breaker usuarioService (OPEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('usuarioService OPEN', () => pm.expect(pm.response.json().circuitBreakers.usuarioService.state).to.eql('OPEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ticketServiceUrl}}/actuator/circuitbreakers",
+              "host": [
+                "{{ticketServiceUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "circuitbreakers"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eventos del circuit breaker",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{ticketServiceUrl}}/actuator/circuitbreakerevents/usuarioService",
+              "host": [
+                "{{ticketServiceUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "circuitbreakerevents",
+                "usuarioService"
+              ]
+            },
+            "description": "Muestra los eventos ERROR, STATE_TRANSITION (CLOSED_TO_OPEN) y NOT_PERMITTED."
+          }
+        },
+        {
+          "name": "Crear ticket con usuario-service caído (503 controlado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503 Service Unavailable', () => pm.response.to.have.status(503));",
+                  "pm.test('Mensaje controlado', () => pm.expect(pm.response.json().message).to.include('usuario-service no disponible'));",
+                  "pm.test('Cuerpo de error estándar', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.all.keys(b.errors ? ['timestamp','status','error','message','path','errors'] : (b.detail ? ['timestamp','status','error','message','path','detail'] : ['timestamp','status','error','message','path']));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": 1,\n  \"idTecnico\": 1,\n  \"asunto\": \"Prueba con servicio caído\",\n  \"descripcion\": \"No debe guardarse sin validar el usuario\",\n  \"prioridad\": \"BAJA\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Detalle tras la recuperación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Respuesta completa otra vez', () => pm.expect(pm.response.json().respuestaCompleta).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/1/detalle",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "1",
+                "detalle"
+              ]
+            },
+            "description": "Ejecutar después de volver a levantar usuario-service (el circuito pasa por HALF_OPEN y cierra)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Limpieza (DELETE)",
+      "description": "Elimina los registros creados por la colección (204) y comprueba que ya no existen (404).",
+      "item": [
+        {
+          "name": "Eliminar ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/{{idTicket}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{idTicket}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ticket eliminado -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tickets/{{idTicket}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{idTicket}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eliminar técnico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/tecnicos/{{idTecnico}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "tecnicos",
+                "{{idTecnico}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Eliminar usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios/{{idUsuario}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "{{idUsuario}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Usuario eliminado -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gatewayUrl}}/api/usuarios/{{idUsuario}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "{{idUsuario}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
