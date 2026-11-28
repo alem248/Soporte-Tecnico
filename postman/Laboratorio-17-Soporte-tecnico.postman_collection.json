@@ -1,0 +1,454 @@
+{
+  "info": {
+    "name": "Laboratorio 17 - Sistema de soporte tecnico",
+    "description": "Colección de pruebas del sistema de soporte técnico: CRUD de usuarios y técnicos, registro de tickets, cambio de estado y casos de error.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrlUsuario", "value": "http://localhost:8081" },
+    { "key": "baseUrlTecnico", "value": "http://localhost:8082" },
+    { "key": "baseUrlTicket", "value": "http://localhost:8083" },
+    { "key": "idUsuario", "value": "" },
+    { "key": "idTecnico", "value": "" },
+    { "key": "idTicket", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Flujo exitoso",
+      "item": [
+        {
+          "name": "1. Crear usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Devuelve id y email', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.id).to.be.a('number');",
+                  "  pm.expect(b.email).to.eql(b.email.toLowerCase());",
+                  "});",
+                  "pm.collectionVariables.set('idUsuario', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Maria Perez\",\n  \"email\": \"maria.perez@empresa.com\",\n  \"telefono\": \"987654321\"\n}"
+            },
+            "url": { "raw": "{{baseUrlUsuario}}/api/usuarios", "host": ["{{baseUrlUsuario}}"], "path": ["api", "usuarios"] },
+            "description": "Crea el usuario que después abrirá el ticket."
+          }
+        },
+        {
+          "name": "2. Listar usuarios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrlUsuario}}/api/usuarios", "host": ["{{baseUrlUsuario}}"], "path": ["api", "usuarios"] }
+          }
+        },
+        {
+          "name": "3. Obtener usuario por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Coincide el id solicitado', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('idUsuario'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrlUsuario}}/api/usuarios/{{idUsuario}}", "host": ["{{baseUrlUsuario}}"], "path": ["api", "usuarios", "{{idUsuario}}"] }
+          }
+        },
+        {
+          "name": "4. Actualizar usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Nombre actualizado', () => pm.expect(pm.response.json().nombre).to.eql('Maria Perez updated'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Maria Perez updated\",\n  \"email\": \"maria.perez@empresa.com\",\n  \"telefono\": \"987654321\"\n}"
+            },
+            "url": { "raw": "{{baseUrlUsuario}}/api/usuarios/{{idUsuario}}", "host": ["{{baseUrlUsuario}}"], "path": ["api", "usuarios", "{{idUsuario}}"] }
+          }
+        },
+        {
+          "name": "5. Crear tecnico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Devuelve id', () => pm.expect(pm.response.json().id).to.be.a('number'));",
+                  "pm.collectionVariables.set('idTecnico', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Carlos Ramos\",\n  \"email\": \"carlos.ramos@empresa.com\",\n  \"especialidad\": \"Redes\"\n}"
+            },
+            "url": { "raw": "{{baseUrlTecnico}}/api/tecnicos", "host": ["{{baseUrlTecnico}}"], "path": ["api", "tecnicos"] },
+            "description": "Crea el técnico que se asignará al ticket."
+          }
+        },
+        {
+          "name": "6. Listar tecnicos",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 200 OK', () => pm.response.to.have.status(200));"] }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrlTecnico}}/api/tecnicos", "host": ["{{baseUrlTecnico}}"], "path": ["api", "tecnicos"] }
+          }
+        },
+        {
+          "name": "7. Actualizar tecnico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Especialidad actualizada', () => pm.expect(pm.response.json().especialidad).to.eql('Redes y Seguridad'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Carlos Ramos\",\n  \"email\": \"carlos.ramos@empresa.com\",\n  \"especialidad\": \"Redes y Seguridad\"\n}"
+            },
+            "url": { "raw": "{{baseUrlTecnico}}/api/tecnicos/{{idTecnico}}", "host": ["{{baseUrlTecnico}}"], "path": ["api", "tecnicos", "{{idTecnico}}"] }
+          }
+        },
+        {
+          "name": "8. Crear ticket (caso exitoso principal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Nace en estado ABIERTO', () => pm.expect(pm.response.json().estado).to.eql('ABIERTO'));",
+                  "pm.test('Prioridad MEDIA', () => pm.expect(pm.response.json().prioridad).to.eql('MEDIA'));",
+                  "pm.collectionVariables.set('idTicket', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": {{idUsuario}},\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"No enciende la impresora del piso 2\",\n  \"descripcion\": \"La impresora HP del piso 2 no responde desde la actualización del driver.\",\n  \"prioridad\": \"MEDIA\"\n}"
+            },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets"] },
+            "description": "Ticket sin estado: el servicio lo registra como ABIERTO. Valida que el usuario y el técnico existan."
+          }
+        },
+        {
+          "name": "9. Listar tickets",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 200 OK', () => pm.response.to.have.status(200));"] }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets"] }
+          }
+        },
+        {
+          "name": "10. Cambiar estado del ticket a EN_PROCESO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado EN_PROCESO', () => pm.expect(pm.response.json().estado).to.eql('EN_PROCESO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"EN_PROCESO\"\n}" },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets/{{idTicket}}/estado", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets", "{{idTicket}}", "estado"] }
+          }
+        },
+        {
+          "name": "11. Cerrar el ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado CERRADO', () => pm.expect(pm.response.json().estado).to.eql('CERRADO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"CERRADO\"\n}" },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets/{{idTicket}}/estado", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets", "{{idTicket}}", "estado"] }
+          }
+        },
+        {
+          "name": "12. Filtrar tickets por usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 200 OK', () => pm.response.to.have.status(200));"] }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets/usuario/{{idUsuario}}", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets", "usuario", "{{idUsuario}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Casos de error",
+      "item": [
+        {
+          "name": "13. Ticket con prioridad invalida (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Trae mensaje de error', () => pm.expect(pm.response.json().message).to.not.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": {{idUsuario}},\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"Prioridad inexistente\",\n  \"descripcion\": \"La prioridad URGENTE no está permitida.\",\n  \"prioridad\": \"URGENTE\"\n}"
+            },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets"] },
+            "description": "prioridad solo admite BAJA, MEDIA o ALTA."
+          }
+        },
+        {
+          "name": "14. Ticket sin asunto (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('El campo asunto es rechazado', () => pm.expect(pm.response.json().errors.asunto).to.not.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": {{idUsuario}},\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"\",\n  \"descripcion\": \"Falta el asunto del ticket.\",\n  \"prioridad\": \"BAJA\"\n}"
+            },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets"] }
+          }
+        },
+        {
+          "name": "15. Ticket de usuario inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 404 Not Found', () => pm.response.to.have.status(404));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idUsuario\": 999999,\n  \"idTecnico\": {{idTecnico}},\n  \"asunto\": \"Usuario inexistente\",\n  \"descripcion\": \"El idUsuario no existe en usuario-service.\",\n  \"prioridad\": \"BAJA\"\n}"
+            },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets"] }
+          }
+        },
+        {
+          "name": "16. Obtener ticket inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 404 Not Found', () => pm.response.to.have.status(404));"] }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets/999999", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets", "999999"] }
+          }
+        },
+        {
+          "name": "17. Cambiar estado a valor invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 400 Bad Request', () => pm.response.to.have.status(400));"] }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"VOLANDO\"\n}" },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets/{{idTicket}}/estado", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets", "{{idTicket}}", "estado"] }
+          }
+        },
+        {
+          "name": "18. Modificar un ticket CERRADO (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 409 Conflict', () => pm.response.to.have.status(409));"] }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"ABIERTO\"\n}" },
+            "url": { "raw": "{{baseUrlTicket}}/api/tickets/{{idTicket}}/estado", "host": ["{{baseUrlTicket}}"], "path": ["api", "tickets", "{{idTicket}}", "estado"] },
+            "description": "Ejecutar después del paso 11: un ticket cerrado no admite cambios."
+          }
+        },
+        {
+          "name": "19. Actualizar usuario inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 404 Not Found', () => pm.response.to.have.status(404));"] }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Nadie\",\n  \"email\": \"nadie@empresa.com\",\n  \"telefono\": \"999999999\"\n}"
+            },
+            "url": { "raw": "{{baseUrlUsuario}}/api/usuarios/999999", "host": ["{{baseUrlUsuario}}"], "path": ["api", "usuarios", "999999"] }
+          }
+        },
+        {
+          "name": "20. Email de usuario duplicado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["pm.test('Estado 409 Conflict', () => pm.response.to.have.status(409));"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Otro Usuario\",\n  \"email\": \"maria.perez@empresa.com\",\n  \"telefono\": \"911111111\"\n}"
+            },
+            "url": { "raw": "{{baseUrlUsuario}}/api/usuarios", "host": ["{{baseUrlUsuario}}"], "path": ["api", "usuarios"] }
+          }
+        },
+        {
+          "name": "21. Técnico sin especialidad (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('El campo especialidad es rechazado', () => pm.expect(pm.response.json().errors.especialidad).to.not.be.undefined);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sin Especialidad\",\n  \"email\": \"sin.especialidad@empresa.com\",\n  \"especialidad\": \"\"\n}"
+            },
+            "url": { "raw": "{{baseUrlTecnico}}/api/tecnicos", "host": ["{{baseUrlTecnico}}"], "path": ["api", "tecnicos"] }
+          }
+        }
+      ]
+    }
+  ]
+}
