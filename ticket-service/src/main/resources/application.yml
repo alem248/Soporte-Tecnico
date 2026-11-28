@@ -1,14 +1,27 @@
+# Configuración común a todos los perfiles
 spring:
   application:
     name: ticket-service
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  jpa:
+    open-in-view: false
 server:
-  port: ${SERVER_PORT:8083}
+  # SERVER_PORT tiene prioridad; PORT lo inyectan plataformas como Railway/Render
+  port: ${SERVER_PORT:${PORT:8083}}
   error:
     include-message: always
     include-binding-errors: always
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
 ---
+# Perfil dev: MySQL local (o docker compose) con valores por defecto
 spring:
   config:
     activate:
@@ -20,14 +33,12 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    open-in-view: false
     show-sql: true
 servicios:
   usuarios-url: ${USUARIOS_URL:http://localhost:8081}
   tecnicos-url: ${TECNICOS_URL:http://localhost:8082}
-server:
-  port: ${SERVER_PORT:8083}
 ---
+# Perfil prod: credenciales y URLs solo por variables de entorno; el esquema lo crea el script SQL
 spring:
   config:
     activate:
@@ -39,10 +50,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    open-in-view: false
     show-sql: false
+management:
+  endpoint:
+    health:
+      show-details: never
 servicios:
   usuarios-url: ${USUARIOS_URL}
   tecnicos-url: ${TECNICOS_URL}
-server:
-  port: ${SERVER_PORT:8083}
