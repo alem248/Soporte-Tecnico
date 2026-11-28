@@ -1,0 +1,185 @@
+EVALUACIÓN 04 - MICROSERVICIOS SOPORTE TÉCNICO - PRUEBAS DE PUNTA A PUNTA
+Ejecutadas el 2026-11-28 en local. MariaDB 10.4 (XAMPP) :3306, JDK 21, Spring Boot 3.4.5, Spring Cloud 2024.0.1
+eureka-server :8761, api-gateway :8080, usuario :8081, tecnico :8082, ticket :8083
+Los 3 microservicios con perfil PROD (ddl-auto=validate contra el esquema de database/*.sql).
+Todas las llamadas de API pasan por el gateway (http://localhost:8080).
+
+############ FASE 1: flujo normal (Eureka, gateway, CRUD, OpenFeign, validaciones) ############
+== Eureka ==
+     registrados: ['API-GATEWAY:UP', 'TECNICO-SERVICE:UP', 'TICKET-SERVICE:UP', 'USUARIO-SERVICE:UP']
+OK   [200] rutas del gateway
+     [{"predicate":"Paths: [/api/usuarios/**], match trailing slash: true","route_id":"usuario-service","filters":[],"uri":"lb://usuario-service","order":0},{"predicate":"Paths: [/api/tecnicos/**], match trailing slash: true","route_id":"tecnico-service","filters":[],"uri":"lb://tecnico-service","order":0},{"predicate":"Paths: [/api/tickets/**], match trailing slash: true","route_id":"ticket-service","
+== CRUD usuarios (gateway) ==
+OK   [201] crear usuario
+     {"id":4,"nombre":"Prueba E2E","email":"e2e.1795892012@empresa.com","telefono":"987000111"}
+OK   [200] listar usuarios
+     [{"id":1,"nombre":"Ana Torres","email":"ana.torres@empresa.com","telefono":"987111222"},{"id":2,"nombre":"Luis Mendoza","email":"luis.mendoza@empresa.com","telefono":"987333444"},{"id":3,"nombre":"Rosa Gutierrez","email":"rosa.gutierrez@empresa.com","telefono":"987555666"},{"id":4,"nombre":"Prueba E2E","email":"e2e.1795892012@empresa.com","telefono":"987000111"}]
+OK   [200] obtener usuario
+     {"id":4,"nombre":"Prueba E2E","email":"e2e.1795892012@empresa.com","telefono":"987000111"}
+OK   [200] actualizar usuario
+     {"id":4,"nombre":"Prueba E2E Editado","email":"e2e.1795892012@empresa.com","telefono":"987000222"}
+== CRUD tecnicos (gateway) ==
+OK   [201] crear tecnico
+     {"id":4,"nombre":"Tecnico E2E","email":"tec.1795892012@soporte.com","especialidad":"Redes"}
+OK   [200] listar tecnicos
+     [{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},{"id":2,"nombre":"Elena Vargas","email":"elena.vargas@soporte.com","especialidad":"Hardware"},{"id":3,"nombre":"Jorge Salazar","email":"jorge.salazar@soporte.com","especialidad":"Software"},{"id":4,"nombre":"Tecnico E2E","email":"tec.1795892012@soporte.com","especialidad":"Redes"}]
+OK   [200] obtener tecnico
+     {"id":4,"nombre":"Tecnico E2E","email":"tec.1795892012@soporte.com","especialidad":"Redes"}
+OK   [200] actualizar tecnico
+     {"id":4,"nombre":"Tecnico E2E","email":"tec.1795892012@soporte.com","especialidad":"Hardware"}
+== CRUD tickets + OpenFeign ==
+OK   [201] crear ticket (valida via Feign)
+     {"id":5,"idUsuario":4,"idTecnico":4,"asunto":"PC lenta","descripcion":"Tarda en iniciar","prioridad":"MEDIA","estado":"ABIERTO","fechaRegistro":"2026-11-28T13:53:39"}
+OK   [200] listar tickets
+     [{"id":1,"idUsuario":1,"idTecnico":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00"},{"id":2,"idUsuario":2,"idTecnico":2,"asunto":"Impresora no enciende","descripcion":"La impresora del segundo piso no responde.","prioridad":"MEDIA","estado":"EN_PROCESO","fechaRegist
+OK   [200] obtener ticket
+     {"id":5,"idUsuario":4,"idTecnico":4,"asunto":"PC lenta","descripcion":"Tarda en iniciar","prioridad":"MEDIA","estado":"ABIERTO","fechaRegistro":"2026-11-28T13:53:39"}
+OK   [200] actualizar ticket
+     {"id":5,"idUsuario":4,"idTecnico":4,"asunto":"PC muy lenta","descripcion":"Tarda 10 min en iniciar","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-28T13:53:39"}
+OK   [200] cambiar estado
+     {"id":5,"idUsuario":4,"idTecnico":4,"asunto":"PC muy lenta","descripcion":"Tarda 10 min en iniciar","prioridad":"ALTA","estado":"EN_PROCESO","fechaRegistro":"2026-11-28T13:53:39"}
+OK   [200] filtrar por estado
+     [{"id":2,"idUsuario":2,"idTecnico":2,"asunto":"Impresora no enciende","descripcion":"La impresora del segundo piso no responde.","prioridad":"MEDIA","estado":"EN_PROCESO","fechaRegistro":"2026-11-21T11:30:00"},{"id":5,"idUsuario":4,"idTecnico":4,"asunto":"PC muy lenta","descripcion":"Tarda 10 min en iniciar","prioridad":"ALTA","estado":"EN_PROCESO","fechaRegistro":"2026-11-28T13:53:39"}]
+OK   [200] detalle inter-servicio (Feign)
+     {"id":5,"asunto":"PC muy lenta","descripcion":"Tarda 10 min en iniciar","prioridad":"ALTA","estado":"EN_PROCESO","fechaRegistro":"2026-11-28T13:53:39","usuario":{"id":4,"nombre":"Prueba E2E Editado","email":"e2e.1795892012@empresa.com","telefono":"987000222"},"tecnico":{"id":4,"nombre":"Tecnico E2E","email":"tec.1795892012@soporte.com","especialidad":"Hardware"},"respuestaCompleta":true,"advertenc
+     respuestaCompleta=True usuario=Prueba E2E Editado tecnico=Tecnico E2E
+OK   [200] detalle ticket semilla 1
+     {"id":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00","usuario":{"id":1,"nombre":"Ana Torres","email":"ana.torres@empresa.com","telefono":"987111222"},"tecnico":{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},"respuestaComp
+== Validaciones y errores ==
+OK   [400] usuario invalido -> 400
+     {"timestamp":"2026-11-28T18:53:42.091896400Z","status":400,"error":"Bad Request","message":"La información enviada no cumple las validaciones","path":"/api/usuarios","errors":{"nombre":"el nombre es obligatorio","email":"el email no tiene un formato válido"}}
+OK   [400] tecnico sin especialidad -> 400
+     {"timestamp":"2026-11-28T18:53:42.256077100Z","status":400,"error":"Bad Request","message":"La información enviada no cumple las validaciones","path":"/api/tecnicos","errors":{"especialidad":"la especialidad es obligatoria"}}
+OK   [400] prioridad invalida -> 400
+     {"timestamp":"2026-11-28T18:53:42.418116700Z","status":400,"error":"Bad Request","message":"Cuerpo de la petición inválido: verifique prioridad (BAJA|MEDIA|ALTA) y estado (ABIERTO|EN_PROCESO|CERRADO)","path":"/api/tickets","detail":"Cannot deserialize value of type `pe.edu.laboratorio.ticket.model.Prioridad` from String \"URGENTE\": not one of the values accepted for Enum class: [ALTA, MEDIA, BA
+OK   [400] ticket campos invalidos -> 400
+     {"timestamp":"2026-11-28T18:53:42.585127200Z","status":400,"error":"Bad Request","message":"La información enviada no cumple las validaciones","path":"/api/tickets","errors":{"asunto":"el asunto es obligatorio","idUsuario":"idUsuario debe ser un id positivo"}}
+OK   [404] usuario inexistente -> 404
+     {"timestamp":"2026-11-28T18:53:42.723101100Z","status":404,"error":"Not Found","message":"Usuario no encontrado con id 999999","path":"/api/usuarios/999999"}
+OK   [404] tecnico inexistente -> 404
+     {"timestamp":"2026-11-28T18:53:42.858222800Z","status":404,"error":"Not Found","message":"Técnico no encontrado con id 999999","path":"/api/tecnicos/999999"}
+OK   [404] ticket inexistente -> 404
+     {"timestamp":"2026-11-28T18:53:43.001589400Z","status":404,"error":"Not Found","message":"Ticket no encontrado con id 999999","path":"/api/tickets/999999"}
+OK   [404] ticket con usuario inexistente (Feign 404) -> 404
+     {"timestamp":"2026-11-28T18:53:43.185976Z","status":404,"error":"Not Found","message":"Usuario no encontrado con id 999999","path":"/api/tickets"}
+OK   [409] email duplicado -> 409
+     {"timestamp":"2026-11-28T18:53:43.352900800Z","status":409,"error":"Conflict","message":"Ya existe un usuario con ese correo","path":"/api/usuarios"}
+== Eliminar ==
+OK   [204] eliminar ticket
+     
+OK   [404] ticket eliminado -> 404
+     {"timestamp":"2026-11-28T18:53:44.681638200Z","status":404,"error":"Not Found","message":"Ticket no encontrado con id 5","path":"/api/tickets/5"}
+OK   [204] eliminar tecnico
+     
+OK   [204] eliminar usuario
+     
+OK   [200] estado circuit breakers
+     {"circuitBreakers":{"tecnicoService":{"failureRate":"0.0%","slowCallRate":"0.0%","failureRateThreshold":"50.0%","slowCallRateThreshold":"100.0%","bufferedCalls":4,"failedCalls":0,"slowCalls":0,"slowFailedCalls":0,"notPermittedCalls":0,"state":"CLOSED"},"usuarioService":{"failureRate":"0.0%","slowCallRate":"0.0%","failureRateThreshold":"50.0%","slowCallRateThreshold":"100.0%","bufferedCalls":5,"fai
+== RESULTADO fase normal: 31 OK, 0 FALLOS ==
+
+############ FASE 2: usuario-service DETENIDO (fallback + circuit breaker) ############
+== usuario-service DETENIDO ==
+OK   [200] detalle #1 con usuario caido (fallback)
+     {"id":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00","usuario":{"id":1,"nombre":"No disponible","email":null,"telefono":null},"tecnico":{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},"respuestaCompleta":false,"advertencia
+OK   [200] detalle #2 con usuario caido (fallback)
+     {"id":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00","usuario":{"id":1,"nombre":"No disponible","email":null,"telefono":null},"tecnico":{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},"respuestaCompleta":false,"advertencia
+OK   [200] detalle #3 con usuario caido (fallback)
+     {"id":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00","usuario":{"id":1,"nombre":"No disponible","email":null,"telefono":null},"tecnico":{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},"respuestaCompleta":false,"advertencia
+OK   [200] detalle #4 con usuario caido (fallback)
+     {"id":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00","usuario":{"id":1,"nombre":"No disponible","email":null,"telefono":null},"tecnico":{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},"respuestaCompleta":false,"advertencia
+OK   [200] detalle #5 con usuario caido (fallback)
+     {"id":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00","usuario":{"id":1,"nombre":"No disponible","email":null,"telefono":null},"tecnico":{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},"respuestaCompleta":false,"advertencia
+     respuestaCompleta=False advertencias=['usuario-service no disponible: RetryableException']
+OK   [503] crear ticket con usuario caido -> 503 controlado
+     {"timestamp":"2026-11-28T18:53:58.205829400Z","status":503,"error":"Service Unavailable","message":"usuario-service no disponible: circuit breaker ABIERTO, se omitió la llamada remota. No se puede validar la referencia; intente nuevamente en unos segundos","path":"/api/tickets"}
+OK   [200] circuit breakers
+     {"circuitBreakers":{"tecnicoService":{"failureRate":"0.0%","slowCallRate":"0.0%","failureRateThreshold":"50.0%","slowCallRateThreshold":"100.0%","bufferedCalls":9,"failedCalls":0,"slowCalls":0,"slowFailedCalls":0,"notPermittedCalls":0,"state":"CLOSED"},"usuarioService":{"failureRate":"50.0%","slowCallRate":"0.0%","failureRateThreshold":"50.0%","slowCallRateThreshold":"100.0%","bufferedCalls":10,"f
+     usuarioService=OPEN tecnicoService=CLOSED
+OK   [200] tecnico-service sigue operando
+     {"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"}
+== RESULTADO fase caida: 8 OK, 0 FALLOS ==
+
+Log de ticket-service durante la caída:
+  2026-11-28T13:53:56.940-05:00  WARN 29548 --- [ticket-service] [nio-8083-exec-7] p.e.l.t.service.ClienteExternoService    : Fallback usuario-service (id=1): feign.RetryableException: Connection refused: getsockopt executing GET http://usuario-service/api/usuarios/1
+  2026-11-28T13:53:57.122-05:00  WARN 29548 --- [ticket-service] [nio-8083-exec-8] p.e.l.t.service.ClienteExternoService    : Fallback usuario-service (id=1): feign.RetryableException: Connection refused: getsockopt executing GET http://usuario-service/api/usuarios/1
+  2026-11-28T13:53:58.205-05:00  WARN 29548 --- [ticket-service] [nio-8083-exec-3] p.e.l.t.service.ClienteExternoService    : Fallback usuario-service (id=1): io.github.resilience4j.circuitbreaker.CallNotPermittedException: CircuitBreaker 'usuarioService' is OPEN and does not permit further calls
+
+############ FASE 3: usuario-service RESTABLECIDO ############
+== usuario-service RESTABLECIDO ==
+OK   [200] detalle tras recuperacion
+     {"id":1,"asunto":"Sin acceso a internet","descripcion":"La PC del área contable no navega desde esta mañana.","prioridad":"ALTA","estado":"ABIERTO","fechaRegistro":"2026-11-20T09:15:00","usuario":{"id":1,"nombre":"Ana Torres","email":"ana.torres@empresa.com","telefono":"987111222"},"tecnico":{"id":1,"nombre":"Carlos Ramos","email":"carlos.ramos@soporte.com","especialidad":"Redes"},"respuestaComp
+     respuestaCompleta=True
+     usuarioService=CLOSED
+== RESULTADO fase recuperado: 1 OK, 0 FALLOS ==
+
+############ COLECCIÓN POSTMAN (carpetas 00-05 y 07, servicios activos) ############
+## 00 Eureka y Gateway
+- Servicios registrados en Eureka  [GET 200]
+- Rutas del API Gateway  [GET 200]
+## 01 Usuarios (CRUD por gateway)
+- Crear usuario  [POST 201]
+- Listar usuarios  [GET 200]
+- Obtener usuario por ID  [GET 200]
+- Actualizar usuario  [PUT 200]
+## 02 Técnicos (CRUD por gateway)
+- Crear técnico  [POST 201]
+- Listar técnicos  [GET 200]
+- Obtener técnico por ID  [GET 200]
+- Actualizar técnico  [PUT 200]
+## 03 Tickets (CRUD por gateway)
+- Crear ticket  [POST 201]
+- Listar tickets  [GET 200]
+- Obtener ticket por ID  [GET 200]
+- Actualizar ticket  [PUT 200]
+- Cambiar estado a EN_PROCESO  [PATCH 200]
+- Filtrar tickets por estado  [GET 200]
+- Filtrar tickets por usuario  [GET 200]
+## 04 OpenFeign (comunicación entre servicios)
+- Detalle del ticket (ticket + usuario + técnico)  [GET 200]
+- Detalle de ticket semilla 1  [GET 200]
+- Crear ticket con usuario inexistente (404 vía Feign)  [POST 404]
+- Estado de los circuit breakers (CLOSED)  [GET 200]
+## 05 Validaciones y errores
+- 400 - Usuario con nombre vacío y email inválido  [POST 400]
+- 400 - Técnico sin especialidad  [POST 400]
+- 400 - Ticket con prioridad inválida  [POST 400]
+- 400 - Ticket con campos obligatorios vacíos  [POST 400]
+- 400 - Estado inválido  [PATCH 400]
+- 400 - ID con tipo incorrecto  [GET 400]
+- 404 - Usuario inexistente  [GET 404]
+- 404 - Técnico inexistente  [GET 404]
+- 404 - Ticket inexistente  [GET 404]
+- 404 - Actualizar usuario inexistente  [PUT 404]
+- 409 - Email de usuario duplicado  [POST 409]
+## 07 Limpieza (DELETE)
+- Eliminar ticket  [DELETE 204]
+- Ticket eliminado -> 404  [GET 404]
+- Eliminar técnico  [DELETE 204]
+- Eliminar usuario  [DELETE 204]
+- Usuario eliminado -> 404  [GET 404]
+== TESTS: 67 OK, 0 FALLOS ==
+
+############ COLECCIÓN POSTMAN (carpeta 06, usuario-service detenido) ############
+
+## 06 Circuit Breaker y fallback (manual)
+- Detalle con usuario-service caído (fallback)  [GET 200]
+    OK  HTTP 200 OK (la operación principal no se cae)
+    OK  Respuesta parcial
+    OK  Usuario de reemplazo
+    OK  Advertencia del fallback
+    OK  El técnico sí se obtuvo
+- Circuit breaker usuarioService (OPEN)  [GET 200]
+    OK  HTTP 200 OK
+    OK  usuarioService OPEN
+- Eventos del circuit breaker  [GET 200]
+    OK  HTTP 200 OK
+- Crear ticket con usuario-service caído (503 controlado)  [POST 503]
+    OK  HTTP 503 Service Unavailable
+    OK  Mensaje controlado
+    OK  Cuerpo de error estándar
+- Detalle tras la recuperación  [GET 200]
+    OK  HTTP 200 OK
+    FAIL  Respuesta completa otra vez -> expected true | actual=false
+
+== TESTS: 12 OK, 1 FALLOS ==
+(El último request se ejecuta después de volver a levantar usuario-service; aquí falla porque el servicio seguía detenido. Ver FASE 3.)
