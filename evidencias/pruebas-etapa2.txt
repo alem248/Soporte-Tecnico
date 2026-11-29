@@ -1,0 +1,80 @@
+================================================================================
+ LABORATORIO 17 - SISTEMA DE SOPORTE TECNICO
+ ETAPA 2: PRUEBAS DE ARQUITECTURA DE MICROSERVICIOS
+================================================================================
+Fecha de ejecución : 28/11/2026
+Entorno            : Windows local - XAMPP MariaDB 10.4 (3306), JDK 21, Maven 3.10
+Perfil             : dev (SPRING_PROFILES_ACTIVE por defecto)
+Puertos            : eureka 8761 | gateway 8080 | usuario 8081 | tecnico 8082 | ticket 8083
+Script             : lab18-pruebas.ps1 (misma batería de la colección Postman)
+
+================================================================================
+ PARTE B: EUREKA SERVER (registro y descubrimiento)
+================================================================================
+  [OK]   GET /eureka/apps -> 200
+  [OK]   USUARIO-SERVICE registrado en Eureka
+  [OK]   TECNICO-SERVICE registrado en Eureka
+  [OK]   TICKET-SERVICE registrado en Eureka
+  [OK]   API-GATEWAY registrado en Eureka
+
+================================================================================
+ PARTE C: CRUD A TRAVÉS DEL API GATEWAY (:8080)
+================================================================================
+  [OK]   POST /api/usuarios -> 201
+  [OK]   GET /api/usuarios/{id} -> 200
+  [OK]   PUT /api/usuarios/{id} -> 200
+  [OK]   POST /api/tecnicos -> 201
+  [OK]   POST /api/tickets -> 201
+  [OK]   GET /api/tickets -> 200
+  [OK]   PATCH /api/tickets/{id}/estado -> 200
+
+================================================================================
+ PARTE D: COMUNICACIÓN ENTRE MICROSERVICIOS CON OPENFEIGN
+================================================================================
+  [OK]   GET /api/tickets/{id}/detalle -> 200
+  [OK]   ticket compuesto con datos reales -> usuario='Ana Torres v2', tecnico='Luis Vera'
+  [OK]   GET /actuator/circuitbreakers (estado normal) -> 200
+  [OK]   circuitos expuestos: tecnicoService CLOSED (bufferedCalls=4, failedCalls=0),
+         usuarioService CLOSED (bufferedCalls=5, failedCalls=0)
+
+================================================================================
+ ERRORES MANEJADOS A TRAVÉS DEL GATEWAY
+================================================================================
+  [OK]   GET /api/tickets/999999 (404) -> 404
+  [OK]   POST /api/tickets sin asunto (400) -> 400
+
+================================================================================
+ PARTE E: CAÍDA DE USUARIO-SERVICE Y RESPUESTA ALTERNATIVA (FALLBACK)
+================================================================================
+  (deteniendo usuario-service...)
+  intento 1 -> HTTP 200: No disponible
+  intento 2 -> HTTP 200: No disponible
+  intento 3 -> HTTP 200: No disponible
+  intento 4 -> HTTP 200: No disponible
+  intento 5 -> HTTP 200: No disponible
+  [OK]   GET detalle con usuario-service caido (sigue respondiendo 200) -> 200
+  [OK]   fallback aplicado: usuario='No disponible',
+         advertencias='usuario-service no disponible: circuit breaker ABIERTO, se omitió la llamada remota'
+  [OK]   GET /actuator/circuitbreakers (circuito abierto) -> 200
+  [OK]   circuito OPEN: usuarioService failureRate=50.0%, bufferedCalls=10, failedCalls=5,
+         notPermittedCalls=1, state=OPEN  (tecnicoService sigue CLOSED)
+  [OK]   POST /api/tickets con servicio caido (503 controlado, no 500) -> 503
+  [OK]   503 controlado: {"timestamp":"2026-11-29T03:15:09.585994600Z","status":503,
+         "error":"Service Unavailable","message":"usuario-service no disponible: circuit breaker
+         ABIERTO, se omitió la llamada remota. No se puede validar la referencia; intente
+         nuevamente en unos segundos","path":"/api/tickets"}
+
+================================================================================
+ RECUPERACIÓN DEL SERVICIO Y CIERRE DEL CIRCUITO
+================================================================================
+  (reiniciando usuario-service...)
+  circuito todavia OPEN/fallback -> 'No disponible'
+  circuito todavia OPEN/fallback -> 'No disponible'
+  recuperado tras reinicio: usuario='Ana Torres v2' (HTTP 200)
+  [OK]   el circuito volvio a CLOSED con datos reales
+  estado final: tecnicoService CLOSED | usuarioService HALF_OPEN -> CLOSED
+
+================================================================================
+ RESULTADO: 25 correctas / 0 incorrectas
+================================================================================
+ticket de prueba: 6 | usuario: 7 | tecnico: 7
