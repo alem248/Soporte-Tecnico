@@ -13,7 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
 /**
  * Convierte las validaciones y los recursos inexistentes en respuestas HTTP con cuerpo predecible.
  * 400: datos inválidos (Bean Validation, JSON mal formado, parámetros con tipo incorrecto).
